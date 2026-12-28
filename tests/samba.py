@@ -134,13 +134,19 @@ class SambaDevice:
     def serve(self):
         command = bytearray()
         receive = None    # [address, bytes left] while an S command reads data
-        while not self.stopping.is_set():
+        while True:
+            # Check before select, so that bytes sent before stop() are still read.
+            stopping = self.stopping.is_set()
             ready, _, _ = select.select([self.master], [], [], 0.05)
             if not ready:
+                if stopping:
+                    return
                 continue
             try:
                 data = os.read(self.master, 4096)
             except OSError:
+                if stopping:
+                    return
                 continue    # no slave open (Linux returns EIO)
             if self.silent:
                 continue
